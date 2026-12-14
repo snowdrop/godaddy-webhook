@@ -5,6 +5,16 @@ on:
     branches: [main]
     paths:
       - '.github/project.yml'
+  workflow_dispatch:
+    inputs:
+      release-version:
+        description: 'Version to release (e.g. 0.9.0). Defaults to current-version from .github/project.yml'
+        required: false
+        type: string
+      next-version:
+        description: 'Next development version (e.g. 0.10.0). Defaults to next-version from .github/project.yml'
+        required: false
+        type: string
 
 jobs:
   prepare-release:
@@ -16,25 +26,61 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
 
       - name: Read version from project.yml
         id: read-version
+        env:
+          INPUT_RELEASE_VERSION: ${{ inputs.release-version }}
+          INPUT_NEXT_VERSION: ${{ inputs.next-version }}
         run: |
-          CURRENT_VERSION=$(yq '.current-version' .github/project.yml)
-          NEXT_VERSION=$(yq '.next-version' .github/project.yml)
+          CURRENT_VERSION="${INPUT_RELEASE_VERSION:-$(yq '.current-version' .github/project.yml)}"
+          NEXT_VERSION="${INPUT_NEXT_VERSION:-$(yq '.next-version' .github/project.yml)}"
+
+          SEMVER='^[0-9]+\.[0-9]+\.[0-9]+$'
+          if ! [[ "${CURRENT_VERSION}" =~ ${SEMVER} && "${NEXT_VERSION}" =~ ${SEMVER} ]]; then
+            echo "::error::Versions must be X.Y.Z (release='${CURRENT_VERSION}', next='${NEXT_VERSION}')"
+            exit 1
+          fi
+
           echo "current-version=${CURRENT_VERSION}" >> "${GITHUB_OUTPUT}"
           echo "next-version=${NEXT_VERSION}" >> "${GITHUB_OUTPUT}"
           echo "Release version: ${CURRENT_VERSION}"
           echo "Next version: ${NEXT_VERSION}"
 
+      - name: Check that the release does not already exist
+        id: guard
+        env:
+          HEAD_COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          RELEASE_VERSION=${{ steps.read-version.outputs.current-version }}
+          # Merging a release PR also changes project.yml: this is handled by release.yml, not here
+          if [[ "${{ github.event_name }}" == "push" ]] && \
+             grep -qE '/release/|^chore: bump Helm chart version to' <<<"${HEAD_COMMIT_MESSAGE}"; then
+            echo "::notice::Push comes from a release PR merge, nothing to prepare."
+            echo "skip=true" >> "${GITHUB_OUTPUT}"
+          elif git rev-parse -q --verify "refs/tags/v${RELEASE_VERSION}" >/dev/null; then
+            echo "::notice::Tag v${RELEASE_VERSION} already exists, nothing to prepare."
+            echo "skip=true" >> "${GITHUB_OUTPUT}"
+          elif git ls-remote --exit-code --heads origin "release/${RELEASE_VERSION}" >/dev/null; then
+            echo "::notice::Branch release/${RELEASE_VERSION} already exists, a release is already in progress."
+            echo "skip=true" >> "${GITHUB_OUTPUT}"
+          else
+            echo "skip=false" >> "${GITHUB_OUTPUT}"
+          fi
+
       - name: Configure Git
+        if: steps.guard.outputs.skip == 'false'
         run: |
           git config user.name "$GITHUB_ACTOR"
           git config user.email "$GITHUB_ACTOR@users.noreply.github.com"
 
       - name: Create release branch and update versions
+        if: steps.guard.outputs.skip == 'false'
         run: |
           RELEASE_VERSION=${{ steps.read-version.outputs.current-version }}
+          export NEXT_VERSION=${{ steps.read-version.outputs.next-version }}
           git checkout -b release/${RELEASE_VERSION}
 
           export TAG_VERSION=${RELEASE_VERSION}
@@ -42,10 +88,14 @@ jobs:
           yq '.version = env(TAG_VERSION)' -i ./deploy/charts/godaddy-webhook/Chart.yaml
           yq '.image.tag = env(TAG_VERSION)' -i ./deploy/charts/godaddy-webhook/values.yaml
 
+          # Keep project.yml in sync so that the release workflow reads the right versions
+          yq '.current-version = strenv(TAG_VERSION) | .next-version = strenv(NEXT_VERSION)' -i .github/project.yml
+
           git commit -asm "chore: bump Helm chart version to ${RELEASE_VERSION}"
           git push origin release/${RELEASE_VERSION}
 
       - name: Create Pull Request
+        if: steps.guard.outputs.skip == 'false'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -59,12 +109,13 @@ jobs:
             --body "$(cat <<EOF
           ## Release ${RELEASE_VERSION}
 
-          This PR was automatically created by updating \`.github/project.yml\`.
+          This PR was automatically created by the \`Prepare Release PR\` workflow (${{ github.event_name }}).
 
           ### Changes
           - Helm chart \`appVersion\` set to \`${RELEASE_VERSION}\`
           - Helm chart \`version\` set to \`${RELEASE_VERSION}\`
           - Docker image tag set to \`${RELEASE_VERSION}\`
+          - \`.github/project.yml\`: \`current-version: ${RELEASE_VERSION}\`, \`next-version: ${NEXT_VERSION}\`
 
           ### Next version
           After merging, the next development version will be \`${NEXT_VERSION}\`.
