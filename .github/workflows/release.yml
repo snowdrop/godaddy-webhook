@@ -73,6 +73,11 @@ jobs:
           yq '.version = env(TAG_VERSION)' -i ./deploy/charts/godaddy-webhook/Chart.yaml
           yq '.image.tag = env(TAG_VERSION)' -i ./deploy/charts/godaddy-webhook/values.yaml
 
+          # Prepare project.yml for the upcoming release: current = next, next = next minor.
+          # Pushes made with GITHUB_TOKEN do not trigger other workflows, so this does not start prepare-release.
+          export FOLLOWING_VERSION=$(echo "${NEXT_VERSION}" | awk -F. '{ printf "%d.%d.0", $1, $2 + 1 }')
+          yq '.current-version = strenv(TAG_VERSION) | .next-version = strenv(FOLLOWING_VERSION)' -i .github/project.yml
+
           git commit -asm "chore: set next development version to ${NEXT_VERSION}"
           git push origin main
 
