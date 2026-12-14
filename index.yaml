@@ -2,6 +2,15 @@ apiVersion: v1
 entries:
   godaddy-webhook:
   - apiVersion: v1
+    appVersion: 0.9.0
+    created: "2026-12-14T08:47:23.936581308Z"
+    description: Cert Manager godaddy webhook Helm chart
+    digest: 686ab8c85c6992f00f71cec4321149ca1b090a07332f72ca58ee0f23922196a9
+    name: godaddy-webhook
+    urls:
+    - https://github.com/snowdrop/godaddy-webhook/releases/download/godaddy-webhook-0.9.0/godaddy-webhook-0.9.0.tgz
+    version: 0.9.0
+  - apiVersion: v1
     appVersion: 0.8.0
     created: "2026-08-19T10:21:17.347803568Z"
     description: Cert Manager godaddy webhook Helm chart
@@ -73,4 +82,4 @@ entries:
     urls:
     - https://github.com/snowdrop/godaddy-webhook/releases/download/godaddy-webhook-0.1.0/godaddy-webhook-0.1.0.tgz
     version: 0.1.0
-generated: "2026-08-19T10:21:17.347838944Z"
+generated: "2026-12-14T08:47:23.936631682Z"
