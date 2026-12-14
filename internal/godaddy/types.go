@@ -15,7 +15,7 @@ type DNSRecord struct {
 	Name     string `json:"name"`
 	Data     string `json:"data"`
 	Priority int    `json:"priority,omitempty"`
-	TTL      int    `json:"ttl"`
+	TTL      int    `json:"ttl,omitempty"`
 }
 
 type Client interface {
