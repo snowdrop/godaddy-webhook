@@ -30,14 +30,15 @@ This project maintains the code used by the [certificate manager](https://cert-m
 which needs to be deployed on your kubernetes cluster. When called, the webhook will execute an [ACME DNS challenge](https://cert-manager.io/docs/configuration/acme/) request to the DNS provider
 to verify if the provider hosts the domain you are requesting a certificate.
 
-This project supports the following versions of the certificate manager:
+This project supports the following versions of the certificate manager and of the GoDaddy API:
 
-| Certificate Manager | GoDaddy webhook    |
-|---------------------|--------------------|
-| [1.6 - 1.12]        | v0.1.0             | 
-| [> 1.13]            | [v0.2.0 .. v0.5.0] |
-| [1.16.x]            | [v0.6.0 .. v0.7.0] |
-| [1.17.4 - LTS]      | v0.8.0             |
+| GoDaddy webhook    | Certificate Manager | GoDaddy API                     |
+|--------------------|---------------------|---------------------------------|
+| v0.9.0             | [1.17.4 - LTS]      | v1 (default, legacy), v3 (PAT)  |
+| v0.8.0             | [1.17.4 - LTS]      | v1                              |
+| [v0.6.0 .. v0.7.0] | [1.16.x]            | v1                              |
+| [v0.2.0 .. v0.5.0] | [> 1.13]            | v1                              |
+| v0.1.0             | [1.6 - 1.12]        | v1                              |
 
 **Remark**: The Helm chart `AppVersion` like the image `version` are tagged according to the version used to release this project: v0.1.0, v0.2.0, etc. When using the main branch, the Helm chart will install the latest image pushed on [quay.io](https://quay.io/repository/snowdrop/cert-manager-webhook-godaddy)
 
